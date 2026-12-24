@@ -103,7 +103,7 @@ There are two backends, chosen with `-DLS_BACKEND`:
 | | `cpu` | `cuda` (default) |
 |---|---|---|
 | Speed | ~2.3x realtime | ~49x realtime |
-| Size | 8.5 MB | 57 MB |
+| Download | 3 MB | 108 MB |
 | Needs | nothing | NVIDIA GPU + CUDA Toolkit on the *user's* machine |
 
 ```bash
