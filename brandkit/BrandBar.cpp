@@ -1,7 +1,7 @@
-#include "YellumBar.h"
-#include "YellumArt.h"
+#include "BrandBar.h"
+#include "BrandkitArt.h"
 
-namespace yellum
+namespace brandkit
 {
 using namespace juce;
 
@@ -14,10 +14,10 @@ namespace
 
 BrandBar::BrandBar()
 {
-    farmer = ImageCache::getFromMemory (YellumArt::farmerbar_png, YellumArt::farmerbar_pngSize);
+    farmer = ImageCache::getFromMemory (BrandkitArt::farmerbar_png, BrandkitArt::farmerbar_pngSize);
     setOpaque (true);
     setBufferedToImage (true);      // hosts repaint plugin windows constantly; keep that cheap
-    setTooltip ("Update " YELLUM_PRODUCT " from GitHub");
+    setTooltip ("Update " BRANDKIT_PRODUCT " from GitHub");
     updater->addChangeListener (this);
 }
 
@@ -86,34 +86,35 @@ void BrandBar::paint (Graphics& g)
         g.drawText (busy ? "..." : state == Updater::State::failed ? "RETRY" : "UPDATE", button, Justification::centred, false);
     }
 
-    // YELLUM  RoboPitch  v1.2.0  - gives way to the status message when space is tight
-    auto word = [&] (const String& t, const Font& f, Colour c, int gap)
-    {
-        const int w = GlyphArrangement::getStringWidthInt (f, t) + 2;
-        if (w > r.getWidth()) return false;
-        g.setFont (f);
-        g.setColour (c);
-        g.drawText (t, r.removeFromLeft (w), Justification::centredLeft, false);
-        r.removeFromLeft (gap);
-        return true;
-    };
-
+    // YELLOW BELLY over "RoboPitch  v1.2.0". Gives way to the status message when space is tight.
     const auto message = updater->getMessage();
-    const auto messageFont = plain (13.0f);
-    const int messageWidth = message.isEmpty() ? 0 : GlyphArrangement::getStringWidthInt (messageFont, message) + 10;
-    const auto product = String (YELLUM_PRODUCT).fromFirstOccurrenceOf ("Yellum ", false, true);
-    const int fullWidth = GlyphArrangement::getStringWidthInt (bold (15.0f), "YELLUM") + GlyphArrangement::getStringWidthInt (plain (13.0f), product)
-                        + GlyphArrangement::getStringWidthInt (plain (12.0f), "v" YELLUM_VERSION) + 24;
+    const auto messageFont = plain (13.0f), nameFont = bold (14.0f), productFont = plain (12.0f);
+    auto widthOf = [] (const Font& f, const String& t) { return GlyphArrangement::getStringWidthInt (f, t) + 2; };
+    const int messageWidth = message.isEmpty() ? 0 : widthOf (messageFont, message) + 8;
+    const auto name = String (BRANDKIT_NAME).toUpperCase(), version = String ("v" BRANDKIT_VERSION);
+    const auto product = String (BRANDKIT_PRODUCT).fromFirstOccurrenceOf (BRANDKIT_NAME " ", false, true);
+    const int productWidth = widthOf (productFont, product) + 5;
+    const int wordsWidth = jmax (widthOf (nameFont, name), productWidth + widthOf (productFont, version)) + 10;
+    const bool showWords = message.isEmpty() || wordsWidth + messageWidth <= r.getWidth();
 
-    if (message.isEmpty() || fullWidth + messageWidth <= r.getWidth())
-        if (word ("YELLUM", bold (15.0f), yellow, 8) && word (product, plain (13.0f), cream, 8))
-            word ("v" YELLUM_VERSION, plain (12.0f), dim, 0);
+    if (showWords)
+    {
+        auto words = r.removeFromLeft (jmin (wordsWidth, r.getWidth())).reduced (0, 2);
+        g.setColour (yellow);
+        g.setFont (nameFont);
+        g.drawText (name, words.removeFromTop (words.getHeight() / 2), Justification::centredLeft, false);
+        g.setColour (cream);
+        g.setFont (productFont);
+        g.drawText (product, words.removeFromLeft (jmin (productWidth, words.getWidth())), Justification::centredLeft, true);
+        g.setColour (dim);
+        g.drawText (version, words, Justification::centredLeft, false);
+    }
 
     if (message.isNotEmpty())
     {
         g.setColour (state == Updater::State::failed ? red : cream);
         g.setFont (messageFont);
-        g.drawFittedText (message, r, messageWidth <= r.getWidth() && fullWidth + messageWidth <= getWidth() ? Justification::centredRight : Justification::centredLeft, 2, 0.8f);
+        g.drawFittedText (message, r, showWords ? Justification::centredRight : Justification::centredLeft, 2, 0.8f);
     }
 }
 }

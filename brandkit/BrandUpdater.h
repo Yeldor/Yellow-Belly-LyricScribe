@@ -1,10 +1,10 @@
-// One-click updates for the Yellum plugins, straight from GitHub Releases.
-// Shared by every Yellum plugin: edit it in YellumCommon and run sync.py.
+// One-click updates for the whole plugin family, straight from GitHub Releases.
+// Shared by every plugin: edit it in PluginCommon and run sync.py.
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace yellum
+namespace brandkit
 {
 /** Checks github.com/Yeldor/<repo> for a newer release, downloads it, checks its
     SHA-256 and swaps the installed .vst3 for it. The DAW keeps running the old

@@ -38,7 +38,7 @@ function Build-Variant {
     & $cmake --build $BuildDir --config Release --target LyricScribe_VST3
     if ($LASTEXITCODE -ne 0) { throw "build failed for $Backend" }
 
-    $src = Join-Path $BuildDir "LyricScribe_artefacts\Release\VST3\Yellum LyricScribe.vst3"
+    $src = Join-Path $BuildDir "LyricScribe_artefacts\Release\VST3\Yellow Belly LyricScribe.vst3"
     if (-not (Test-Path $src)) { throw "no artefact at $src" }
 
     # Stage only the bundle - the .lib/.exp next to it are build leftovers and
@@ -58,7 +58,7 @@ function Build-Variant {
     Compress-Archive -Path "$stage\*" -DestinationPath $zip
     Remove-Item $stage -Recurse -Force
 
-    $bin = Join-Path $src "Contents\x86_64-win\Yellum LyricScribe.vst3"
+    $bin = Join-Path $src "Contents\x86_64-win\Yellow Belly LyricScribe.vst3"
     "{0}  ->  {1:N1} MB zip, plugin version {2}" -f (Split-Path $zip -Leaf),
         ((Get-Item $zip).Length/1MB), (Get-Item $bin).VersionInfo.FileVersion
 }

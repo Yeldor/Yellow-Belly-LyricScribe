@@ -1,10 +1,10 @@
-// The strip along the bottom of every Yellum plugin: the farmer, the name and
+// The strip along the bottom of every plugin in the family: the farmer, the name and
 // version, and the UPDATE button.
 #pragma once
 
-#include "YellumUpdater.h"
+#include "BrandUpdater.h"
 
-namespace yellum
+namespace brandkit
 {
 class BrandBar : public juce::Component,
                  public juce::SettableTooltipClient,

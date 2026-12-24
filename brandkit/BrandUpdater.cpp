@@ -1,4 +1,4 @@
-#include "YellumUpdater.h"
+#include "BrandUpdater.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -9,22 +9,22 @@
  #include <shellapi.h>
 #endif
 
-#ifndef YELLUM_OWNER
- #define YELLUM_OWNER "Yeldor"
+#ifndef BRANDKIT_OWNER
+ #define BRANDKIT_OWNER "Yeldor"
 #endif
 
-namespace yellum
+namespace brandkit
 {
 using namespace juce;
 
 namespace
 {
-    const String repoUrl { "https://github.com/" YELLUM_OWNER "/" YELLUM_REPO };
+    const String repoUrl { "https://github.com/" BRANDKIT_OWNER "/" BRANDKIT_REPO };
     constexpr int timeoutMs = 10000;
 
     // The tag keeps this literal findable in the binary, so the release test can
     // make a copy of the shipped file believe it is an older version.
-    constexpr const char versionTag[] = "YELLUM_VERSION=" YELLUM_VERSION;
+    constexpr const char versionTag[] = "BRANDKIT_VERSION=" BRANDKIT_VERSION;
     const char* volatile versionTagPtr = versionTag;
     String currentVersion() { return String (versionTagPtr).fromFirstOccurrenceOf ("=", false, false); }
 
@@ -42,13 +42,13 @@ namespace
     {
         return URL (address).createInputStream (URL::InputStreamOptions (URL::ParameterHandling::inAddress)
                                                     .withConnectionTimeoutMs (timeoutMs)
-                                                    .withExtraHeaders ("User-Agent: Yellum-Updater\r\n")
+                                                    .withExtraHeaders ("User-Agent: " BRANDKIT_REPO "-Updater\r\n")
                                                     .withStatusCode (&status));
     }
 }
 
 //==============================================================================
-Updater::Updater() : Thread ("Yellum updater")
+Updater::Updater() : Thread (BRANDKIT_NAME " updater")
 {
     if (restartPending) { state = State::needsRestart; message = "Updated. Restart your DAW to finish."; }
 }
@@ -121,7 +121,7 @@ void Updater::run()
         return fail (status == 0 ? "Can't reach GitHub. Check your connection." : "No update info on GitHub (" + String (status) + ").");
 
     const auto version = manifest["version"].toString();
-    const auto entry = manifest["files"][YELLUM_KEY];
+    const auto entry = manifest["files"][BRANDKIT_KEY];
     const auto fileName = entry["file"].toString(), wantedHash = entry["sha256"].toString().toLowerCase();
     if (! isNewer (version, currentVersion())) return set (State::upToDate, "You have the latest version.");
     if (! version.containsOnly ("0123456789.") || fileName != File::createLegalFileName (fileName) || fileName.isEmpty() || wantedHash.length() != 64)
@@ -130,7 +130,7 @@ void Updater::run()
     // 2. Download it to a fresh temp folder, which is removed again at the end.
     struct TempFolder
     {
-        File dir { File::getSpecialLocation (File::tempDirectory).getChildFile ("YellumUpdate-" + Uuid().toString()) };
+        File dir { File::getSpecialLocation (File::tempDirectory).getChildFile ("PluginUpdate-" + Uuid().toString()) };
         TempFolder()  { dir.createDirectory(); }
         ~TempFolder() { dir.deleteRecursively(); }
     } temp;
@@ -178,7 +178,7 @@ namespace
 {
     bool canWriteTo (const File& dir)
     {
-        const auto probe = dir.getChildFile ("yellum-" + Uuid().toString() + ".tmp");
+        const auto probe = dir.getChildFile ("update-" + Uuid().toString() + ".tmp");
         const bool ok = probe.create().wasOk();
         probe.deleteFile();
         return ok;

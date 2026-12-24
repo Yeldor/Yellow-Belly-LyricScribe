@@ -4,7 +4,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 
 #include "PluginProcessor.h"
-#include "YellumBar.h"
+#include "BrandBar.h"
 
 class LyricScribeAudioProcessorEditor final : public juce::AudioProcessorEditor,
                                               public  juce::FileDragAndDropTarget,
@@ -59,7 +59,7 @@ private:
     juce::ProgressBar progressBar { progressValue };
 
     std::unique_ptr<juce::FileChooser> chooser;
-    yellum::BrandBar brand;
+    brandkit::BrandBar brand;
 
     juce::Rectangle<int> meterBoundsCache;
     int  lastTranscriptVersion = -1;

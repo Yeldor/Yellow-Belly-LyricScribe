@@ -64,25 +64,25 @@ echo Building (Release) - the first run compiles whisper.cpp, so go make coffee.
 "%CMAKE%" --build build --config Release
 if errorlevel 1 ( echo. & echo [ERROR] Build failed. & pause & exit /b 1 )
 
-set "SRC=build\LyricScribe_artefacts\Release\VST3\Yellum LyricScribe.vst3"
+set "SRC=build\LyricScribe_artefacts\Release\VST3\Yellow Belly LyricScribe.vst3"
 
 echo.
 echo Build succeeded. Installing the VST3...
 
 set "DEST=%CommonProgramFiles%\VST3"
-xcopy /E /I /Y "%SRC%" "%DEST%\Yellum LyricScribe.vst3\" >nul 2>nul
+xcopy /E /I /Y "%SRC%" "%DEST%\Yellow Belly LyricScribe.vst3\" >nul 2>nul
 if errorlevel 1 (
     set "DEST=%USERPROFILE%\VST3"
     mkdir "!DEST!" >nul 2>nul
-    xcopy /E /I /Y "%SRC%" "!DEST!\Yellum LyricScribe.vst3\" >nul
+    xcopy /E /I /Y "%SRC%" "!DEST!\Yellow Belly LyricScribe.vst3\" >nul
     echo.
-    echo Installed to:  !DEST!\Yellum LyricScribe.vst3
+    echo Installed to:  !DEST!\Yellow Belly LyricScribe.vst3
     echo NOTE: custom folder. In FL Studio open
     echo   Options ^> Manage plugins ^> "Plugin search paths" and ADD:
     echo   !DEST!
 ) else (
     echo.
-    echo Installed to:  %DEST%\Yellum LyricScribe.vst3
+    echo Installed to:  %DEST%\Yellow Belly LyricScribe.vst3
 )
 
 echo.

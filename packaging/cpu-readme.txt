@@ -1,4 +1,4 @@
-Yellum LyricScribe @VERSION@  (Windows VST3 - CPU build)
+Yellow Belly LyricScribe @VERSION@  (Windows VST3 - CPU build)
 =================================================
 
 Transcribes sung or spoken vocals to plain text, entirely offline. Nothing is
@@ -7,7 +7,7 @@ uploaded anywhere. Exports .txt, .srt subtitles, or .lrc timed lyrics.
 
 INSTALL
 -------
-1. Copy the "Yellum LyricScribe.vst3" folder (the whole folder, not just the file
+1. Copy the "Yellow Belly LyricScribe.vst3" folder (the whole folder, not just the file
    inside it) into:
 
        C:\Program Files\Common Files\VST3\

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(LyricScribe VERSION 0.7.0 LANGUAGES C CXX)
+project(LyricScribe VERSION 0.7.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -158,18 +158,19 @@ endif()
 # version bump - the resource lib does not always relink. LS_VERSION_STRING below
 # is a compile definition, so changing it always recompiles PluginEditor.cpp and
 # the title bar is therefore the trustworthy answer to "which build is loaded?".
-include(yellum/yellum.cmake)
+include(brandkit/brandkit.cmake)
 
 # The manufacturer and plugin codes never change: DAWs find the plugin in saved
 # projects by them, whatever it is called.
 juce_add_plugin(LyricScribe
     VERSION                  ${PROJECT_VERSION}
-    COMPANY_NAME             "Yellum"
+    COMPANY_NAME             "${BRAND}"
+    BUNDLE_ID                "com.yeldor.lyricscribe"
     PLUGIN_MANUFACTURER_CODE Ycmp
     PLUGIN_CODE              Lscr
     FORMATS                  VST3 AU Standalone
-    PRODUCT_NAME             "Yellum LyricScribe"
-    ICON_BIG                 "${CMAKE_CURRENT_SOURCE_DIR}/yellum/farmer-icon.png"
+    PRODUCT_NAME             "${BRAND} LyricScribe"
+    ICON_BIG                 "${CMAKE_CURRENT_SOURCE_DIR}/brandkit/farmer-icon.png"
     IS_SYNTH                 FALSE
     NEEDS_MIDI_INPUT         FALSE
     NEEDS_MIDI_OUTPUT        FALSE
@@ -201,8 +202,8 @@ target_compile_definitions(LyricScribe PUBLIC
     LS_VERSION_STRING="${PROJECT_VERSION}")
 
 # Each backend updates itself with its own kind of download.
-set(LS_BRAND PRODUCT "Yellum LyricScribe" REPO Yellum-LyricScribe KEY lyricscribe-${LS_BACKEND}-win64)
-yellum_brand(LyricScribe ${LS_BRAND})
+set(LS_BRAND PRODUCT "${BRAND} LyricScribe" REPO ${BRAND_SLUG}-LyricScribe KEY lyricscribe-${LS_BACKEND}-win64)
+brandkit_add(LyricScribe ${LS_BRAND})
 
 target_link_libraries(LyricScribe
     PRIVATE
@@ -252,7 +253,7 @@ if (LS_BUILD_TOOLS)
         Source/TranscriptionEngine.cpp)
 
     target_include_directories(LoadFileTest PRIVATE Source)
-    yellum_brand(LoadFileTest ${LS_BRAND})
+    brandkit_add(LoadFileTest ${LS_BRAND})
 
     target_compile_definitions(LoadFileTest PUBLIC
         JUCE_WEB_BROWSER=0
@@ -283,7 +284,7 @@ if (LS_BUILD_TOOLS)
         Source/TranscriptionEngine.cpp)
 
     target_include_directories(StressTest PRIVATE Source)
-    yellum_brand(StressTest ${LS_BRAND})
+    brandkit_add(StressTest ${LS_BRAND})
 
     target_compile_definitions(StressTest PUBLIC
         JUCE_WEB_BROWSER=0

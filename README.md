@@ -1,6 +1,6 @@
-<p align="center"><img src="yellum/farmer.png" alt="Yellum: a farmer asleep on a couch with his belly out" width="420"></p>
+<p align="center"><img src="brandkit/farmer.png" alt="Yellow Belly: a farmer asleep on a couch with his belly out" width="420"></p>
 
-# Yellum LyricScribe
+# Yellow Belly LyricScribe
 
 A plugin that listens to whatever passes through it and turns it into plain text, using
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) running entirely offline. Audio passes through untouched — it is a listener,
@@ -8,23 +8,23 @@ not a processor, so you can leave it on a vocal channel permanently.
 
 Exports plain text, `.srt` subtitles, or `.lrc` timed lyrics.
 
-**[Download the latest version](https://github.com/Yeldor/Yellum-LyricScribe/releases/latest)** (Windows 64-bit, VST3). There are two:
+**[Download the latest version](https://github.com/Yeldor/Yellow-Belly-LyricScribe/releases/latest)** (Windows 64-bit, VST3). There are two:
 
 | Download | Speed | Needs |
 |---|---|---|
-| `Yellum-lyricscribe-cpu` | about 2x realtime | nothing: get this one if you're unsure |
-| `Yellum-lyricscribe-cuda` | about 50x realtime | a GTX 16 / RTX 20 or newer NVIDIA card **and** the CUDA Toolkit installed |
+| `Yellow-Belly-lyricscribe-cpu` | about 2x realtime | nothing: get this one if you're unsure |
+| `Yellow-Belly-lyricscribe-cuda` | about 50x realtime | a GTX 16 / RTX 20 or newer NVIDIA card **and** the CUDA Toolkit installed |
 
 ![Screenshot](docs/screenshot.png)
 
 ## Install
 
 1. Close your DAW.
-2. Copy the `Yellum LyricScribe.vst3` folder from the zip into `C:\Program Files\Common Files\VST3`.
+2. Copy the `Yellow Belly LyricScribe.vst3` folder from the zip into `C:\Program Files\Common Files\VST3`.
 3. Get a whisper model (see below).
 4. Open your DAW and rescan plugins. In FL Studio: *Options > Manage plugins > Find more plugins*.
 
-Every plugin in the family starts with **Yellum**, so searching for that finds them all.
+Every plugin in the family starts with **Yellow Belly**, so searching for that finds them all.
 
 ## Update
 

@@ -171,9 +171,9 @@ LyricScribeAudioProcessorEditor::LyricScribeAudioProcessorEditor (LyricScribeAud
 
     addAndMakeVisible (brand);
 
-    setSize (640, 580 + yellum::BrandBar::height);
+    setSize (640, 580 + brandkit::BrandBar::height);
     setResizable (true, true);
-    setResizeLimits (520, 420 + yellum::BrandBar::height, 1400, 1200);
+    setResizeLimits (520, 420 + brandkit::BrandBar::height, 1400, 1200);
     startTimerHz (12);
 }
 
@@ -221,7 +221,7 @@ void LyricScribeAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
 void LyricScribeAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds();
-    brand.setBounds (area.removeFromBottom (yellum::BrandBar::height));
+    brand.setBounds (area.removeFromBottom (brandkit::BrandBar::height));
     area = area.reduced (16);
 
     titleLabel.setBounds (area.removeFromTop (26));
