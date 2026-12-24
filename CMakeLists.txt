@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 # The oldest macOS it runs on: whisper.cpp's own minimum. Windows ignores this.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "13.3" CACHE STRING "Oldest macOS supported")
 
-project(LyricScribe VERSION 0.8.0 LANGUAGES C CXX)
+project(LyricScribe VERSION 0.8.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

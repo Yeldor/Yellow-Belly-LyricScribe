@@ -26,3 +26,6 @@ REMOVE
 Delete the two files named above.
 
 Provided as is, without warranty. Test at low volume first.
+The licence, terms, privacy policy and credits are in the Legal folder.
+
+VST(R) is a registered trademark of Steinberg Media Technologies GmbH.

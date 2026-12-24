@@ -90,3 +90,6 @@ LICENCES
 --------
 Speech recognition by whisper.cpp and ggml (MIT). Whisper models by OpenAI
 (MIT). Built with JUCE.
+
+This download also contains NVIDIA's CUDA runtime. It is not open source and
+comes under NVIDIA's own terms:  https://docs.nvidia.com/cuda/eula

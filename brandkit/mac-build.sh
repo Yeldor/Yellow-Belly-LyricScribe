@@ -41,6 +41,9 @@ while IFS='|' read -r target product key version slug; do
     sed -e "s/@PRODUCT@/$product/g" -e "s/@VERSION@/$version/g" -e "s/@BRAND@/${slug//-/ }/g" brandkit/mac-readme.txt > "$stage/READ ME FIRST.txt"
     if [ -f packaging/mac-readme.txt ]; then cat packaging/mac-readme.txt >> "$stage/READ ME FIRST.txt"; fi
 
+    mkdir "$stage/Legal"
+    for f in LICENSE TERMS.md PRIVACY.md THIRD-PARTY-NOTICES.txt; do cp "$f" "$stage/Legal/$(basename "${f%.*}").txt"; done
+
     zip="$out/$slug-${key%-mac}-$version-mac.zip"
     ditto -c -k --norsrc --noextattr --noqtn "$stage" "$zip"
     echo "packed $(basename "$zip"): $(lipo -archs "$stage/$product.vst3/Contents/MacOS/$product")"

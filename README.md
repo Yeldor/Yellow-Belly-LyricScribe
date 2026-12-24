@@ -8,7 +8,9 @@ not a processor, so you can leave it on a vocal channel permanently.
 
 Exports plain text, `.srt` subtitles, or `.lrc` timed lyrics.
 
-**[Download the latest version](https://github.com/Yeldor/Yellow-Belly-LyricScribe/releases/latest)** (Windows 64-bit: VST3. macOS 13.3 or newer, Apple silicon and Intel: VST3 and Audio Unit). There are three:
+**[Download the latest version](https://github.com/Yeldor/Yellow-Belly-LyricScribe/releases/latest)** (Windows 64-bit: VST®3. macOS 13.3 or newer, Apple silicon and Intel: VST3 and Audio Unit). There are three:
+
+<img src="docs/vst-compatible.png" alt="VST Compatible" width="110">
 
 | Download | Speed | Needs |
 |---|---|---|
@@ -262,8 +264,14 @@ Bump `VERSION` in `CMakeLists.txt` on every rebuild — it is displayed in the
 plugin title bar via `LS_VERSION_STRING`, so it is how you tell which build the
 DAW actually loaded.
 
-## Licence
+## Licence, terms and privacy
 
-[AGPL-3.0](LICENSE), because it is built with the open-source edition of [JUCE](https://juce.com). Speech recognition by
-[whisper.cpp and ggml](https://github.com/ggml-org/whisper.cpp) (MIT). Whisper models by OpenAI (MIT). Provided as is, without
-warranty. VST is a trademark of Steinberg Media Technologies GmbH.
+- **Licence:** [AGPL-3.0](LICENSE), because it is built with the open-source edition of [JUCE](https://juce.com).
+- **Terms:** it is free and provided as is, without warranty. You use it at your own risk. [Read the terms](TERMS.md).
+- **Privacy:** it collects nothing. [Read the privacy policy](PRIVACY.md).
+- **Credits:** [licences of the code by other people](THIRD-PARTY-NOTICES.txt) that is built in.
+
+Speech recognition is by [whisper.cpp and ggml](https://github.com/ggml-org/whisper.cpp) (MIT), and the Whisper models are by OpenAI (MIT).
+The Windows GPU download also contains NVIDIA's CUDA runtime, which is not open source and has [its own terms](https://docs.nvidia.com/cuda/eula).
+
+VST is a registered trademark of Steinberg Media Technologies GmbH.

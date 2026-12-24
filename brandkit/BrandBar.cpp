@@ -17,7 +17,6 @@ BrandBar::BrandBar()
     farmer = ImageCache::getFromMemory (BrandkitArt::farmerbar_png, BrandkitArt::farmerbar_pngSize);
     setOpaque (true);
     setBufferedToImage (true);      // hosts repaint plugin windows constantly; keep that cheap
-    setTooltip ("Update " BRANDKIT_PRODUCT " from GitHub");
     updater->addChangeListener (this);
 }
 
@@ -30,26 +29,66 @@ void BrandBar::resized()
     const auto s = updater->getState();
     const int w = s == Updater::State::needsRestart ? 0 : 84;       // nothing left to click until the restart
     button = getLocalBounds().reduced (8, 6).withTrimmedRight (12).removeFromRight (w);   // clear of the window's resize corner
+    name = getLocalBounds().withWidth (jmin (190, button.isEmpty() ? getWidth() : button.getX() - 8));
 }
 
-void BrandBar::setHot (bool h)
+void BrandBar::parentHierarchyChanged()
 {
-    if (h == hot) return;
-    hot = h;
-    setMouseCursor (h ? MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
+   #if BRANDKIT_NOTICE
+    // Once per window, and only after the editor has finished building itself.
+    if (noticeChecked || getParentComponent() == nullptr) return;
+    noticeChecked = true;
+    if (Notice::isDue())
+        MessageManager::callAsync ([safe = SafePointer<BrandBar> (this)]
+        {
+            if (safe != nullptr) safe->openNotice();
+        });
+   #endif
+}
+
+void BrandBar::openNotice()
+{
+    if (notice != nullptr || getParentComponent() == nullptr) return;
+    notice = std::make_unique<Notice> (*getParentComponent());
+    notice->onClose = [this] { notice.reset(); };
+}
+
+BrandBar::Spot BrandBar::spotAt (Point<int> p) const
+{
+    if (button.contains (p)) return updater->isBusy() ? Spot::none : Spot::button;
+    return name.contains (p) ? Spot::name : Spot::none;
+}
+
+String BrandBar::getTooltip()
+{
+    switch (spotAt (getMouseXYRelative()))
+    {
+        case Spot::button: return "Update " BRANDKIT_PRODUCT " from GitHub";
+        case Spot::name:   return "Terms, privacy and licence";
+        case Spot::none:   break;
+    }
+    return {};
+}
+
+void BrandBar::setHot (Spot s)
+{
+    if (s == hot) return;
+    hot = s;
+    setMouseCursor (s != Spot::none ? MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
     repaint();
 }
 
-void BrandBar::mouseMove (const MouseEvent& e) { setHot (button.contains (e.getPosition()) && ! updater->isBusy()); }
-void BrandBar::mouseExit (const MouseEvent&)   { setHot (false); }
-void BrandBar::mouseDown (const MouseEvent& e) { down = button.contains (e.getPosition()); repaint(); }
+void BrandBar::mouseMove (const MouseEvent& e) { setHot (spotAt (e.getPosition())); }
+void BrandBar::mouseExit (const MouseEvent&)   { setHot (Spot::none); }
+void BrandBar::mouseDown (const MouseEvent& e) { down = spotAt (e.getPosition()); repaint(); }
 
 void BrandBar::mouseUp (const MouseEvent& e)
 {
-    const bool clicked = down && button.contains (e.getPosition());
-    down = false;
+    const auto clicked = down == spotAt (e.getPosition()) ? down : Spot::none;
+    down = Spot::none;
     repaint();
-    if (! clicked) return;
+    if (clicked == Spot::name) openNotice();
+    if (clicked != Spot::button) return;
 
     void* window = nullptr;
    #if JUCE_WINDOWS
@@ -79,7 +118,7 @@ void BrandBar::paint (Graphics& g)
     {
         r.setRight (button.getX() - 8);
         const bool busy = updater->isBusy();
-        g.setColour (busy ? yellow.withAlpha (0.25f) : down ? yellow.darker (0.25f) : hot ? yellow.brighter (0.5f) : yellow);
+        g.setColour (busy ? yellow.withAlpha (0.25f) : down == Spot::button ? yellow.darker (0.25f) : hot == Spot::button ? yellow.brighter (0.5f) : yellow);
         g.fillRoundedRectangle (button.toFloat(), 5.0f);
         g.setColour (busy ? cream : ink);
         g.setFont (bold (13.0f));
@@ -91,18 +130,18 @@ void BrandBar::paint (Graphics& g)
     const auto messageFont = plain (13.0f), nameFont = bold (14.0f), productFont = plain (12.0f);
     auto widthOf = [] (const Font& f, const String& t) { return GlyphArrangement::getStringWidthInt (f, t) + 2; };
     const int messageWidth = message.isEmpty() ? 0 : widthOf (messageFont, message) + 8;
-    const auto name = String (BRANDKIT_NAME).toUpperCase(), version = String ("v" BRANDKIT_VERSION);
+    const auto brand = String (BRANDKIT_NAME).toUpperCase(), version = String ("v" BRANDKIT_VERSION);
     const auto product = String (BRANDKIT_PRODUCT).fromFirstOccurrenceOf (BRANDKIT_NAME " ", false, true);
     const int productWidth = widthOf (productFont, product) + 5;
-    const int wordsWidth = jmax (widthOf (nameFont, name), productWidth + widthOf (productFont, version)) + 10;
+    const int wordsWidth = jmax (widthOf (nameFont, brand), productWidth + widthOf (productFont, version)) + 10;
     const bool showWords = message.isEmpty() || wordsWidth + messageWidth <= r.getWidth();
 
     if (showWords)
     {
         auto words = r.removeFromLeft (jmin (wordsWidth, r.getWidth())).reduced (0, 2);
-        g.setColour (yellow);
+        g.setColour (hot == Spot::name ? yellow.brighter (0.5f) : yellow);
         g.setFont (nameFont);
-        g.drawText (name, words.removeFromTop (words.getHeight() / 2), Justification::centredLeft, false);
+        g.drawText (brand, words.removeFromTop (words.getHeight() / 2), Justification::centredLeft, false);
         g.setColour (cream);
         g.setFont (productFont);
         g.drawText (product, words.removeFromLeft (jmin (productWidth, words.getWidth())), Justification::centredLeft, true);
