@@ -7,6 +7,13 @@
  #define LS_REQUIRE_CUDA 0
 #endif
 
+// The GPU is used by the CUDA build, and by the Mac build on Apple silicon.
+#if LS_REQUIRE_CUDA || (JUCE_MAC && JUCE_ARM)
+ #define LS_USE_GPU 1
+#else
+ #define LS_USE_GPU 0
+#endif
+
 #if LS_REQUIRE_CUDA && JUCE_WINDOWS
  #include <windows.h>
  #ifndef LS_CUBLAS_DLL
@@ -126,7 +133,21 @@ bool TranscriptionEngine::load (const juce::File& modelFile, juce::String& error
     if (! ensureComputeRuntime (errorOut))
         return false;
 
+   #if JUCE_INTEL
+    // The Intel code is compiled for AVX2, and running it without would take the DAW down.
+    if (! juce::SystemStats::hasAVX2())
+    {
+        errorOut = "This processor is too old: transcribing needs AVX2 (most from 2014 on).";
+       #if JUCE_MAC
+        errorOut << " On an Apple silicon Mac, open your DAW without Rosetta.";
+       #endif
+        return false;
+    }
+   #endif
+
+   #if LS_USE_GPU
     gpuName = findGpuDevice();
+   #endif
 
 #if LS_REQUIRE_CUDA
     // GPU build: whisper would fall back to the CPU backend and run ~20x slower
@@ -144,7 +165,7 @@ bool TranscriptionEngine::load (const juce::File& modelFile, juce::String& error
 #endif
 
     auto cparams = whisper_context_default_params();
-    cparams.use_gpu = (LS_REQUIRE_CUDA != 0);
+    cparams.use_gpu = (LS_USE_GPU != 0);
 
     ctx = whisper_init_from_file_with_params (modelFile.getFullPathName().toRawUTF8(), cparams);
 
@@ -168,7 +189,7 @@ void TranscriptionEngine::unload()
         ctx = nullptr;
     }
 
-    loadedModel = {};
+    loadedModel = juce::File();
     gpuName = {};
 }
 

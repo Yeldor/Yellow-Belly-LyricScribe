@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(LyricScribe VERSION 0.7.1 LANGUAGES C CXX)
+# The oldest macOS it runs on: whisper.cpp's own minimum. Windows ignores this.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "13.3" CACHE STRING "Oldest macOS supported")
+
+project(LyricScribe VERSION 0.8.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,12 +39,20 @@ endif()
 #                       dynamic dependency) and an NVIDIA card.
 #    -DLS_BACKEND=cpu   Portable build. ~2.3x realtime, zero external
 #                       dependencies, runs anywhere. This is the one to hand out.
+#    -DLS_BACKEND=metal The only choice on a Mac, and the default there. Runs on
+#                       the GPU of Apple silicon and on the CPU of Intel Macs.
 # ---------------------------------------------------------------------------
-set(LS_BACKEND "cuda" CACHE STRING "Compute backend: cuda or cpu")
-set_property(CACHE LS_BACKEND PROPERTY STRINGS cuda cpu)
+if (APPLE)
+    set(LS_BACKEND "metal" CACHE STRING "Compute backend: metal")
+    set(LS_BACKENDS metal)
+else()
+    set(LS_BACKEND "cuda" CACHE STRING "Compute backend: cuda or cpu")
+    set(LS_BACKENDS cuda cpu)
+endif()
+set_property(CACHE LS_BACKEND PROPERTY STRINGS ${LS_BACKENDS})
 
-if (NOT LS_BACKEND MATCHES "^(cuda|cpu)$")
-    message(FATAL_ERROR "LS_BACKEND must be 'cuda' or 'cpu', got '${LS_BACKEND}'")
+if (NOT LS_BACKEND IN_LIST LS_BACKENDS)
+    message(FATAL_ERROR "LS_BACKEND must be one of '${LS_BACKENDS}', got '${LS_BACKEND}'")
 endif()
 
 # Turing, Ampere, Ada, Blackwell. CUDA 13 dropped Maxwell/Pascal/Volta, so this
@@ -132,7 +143,30 @@ if (LS_BACKEND STREQUAL "cuda")
         LS_CUBLAS_DLL="${LS_CUBLAS_DLL}")
 else()
     set(GGML_CUDA OFF CACHE BOOL "" FORCE)
-    message(STATUS "LyricScribe: portable CPU backend")
+
+    if (APPLE)
+        # ggml picks its CPU code for one processor at configure time, so a build
+        # for both would silently use the slow generic path on each of them.
+        list(LENGTH CMAKE_OSX_ARCHITECTURES LS_ARCH_COUNT)
+        if (LS_ARCH_COUNT GREATER 1)
+            message(FATAL_ERROR "Build LyricScribe for one processor at a time. brandkit/mac-build.sh does that and joins the results.")
+        endif()
+
+        # ggml's Metal code is written for Apple silicon; Intel Macs use the CPU.
+        set(LS_MAC_ARCH "${CMAKE_OSX_ARCHITECTURES}")
+        if (NOT LS_MAC_ARCH)
+            set(LS_MAC_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
+        endif()
+        if (LS_MAC_ARCH STREQUAL "arm64")
+            set(GGML_METAL ON CACHE BOOL "" FORCE)
+            set(GGML_METAL_EMBED_LIBRARY ON CACHE BOOL "" FORCE)
+        else()
+            set(GGML_METAL OFF CACHE BOOL "" FORCE)
+        endif()
+        message(STATUS "LyricScribe: macOS ${LS_MAC_ARCH}, Metal ${GGML_METAL}")
+    else()
+        message(STATUS "LyricScribe: portable CPU backend")
+    endif()
 
     # Nothing to delay-load on the CPU build, but the targets still link this
     # so the two backends share one target list.
@@ -149,11 +183,6 @@ FetchContent_MakeAvailable(whisper_cpp)
 # ---------------------------------------------------------------------------
 #  The plugin
 # ---------------------------------------------------------------------------
-set(LS_COPY_AFTER_BUILD TRUE)
-if (WIN32)
-    set(LS_COPY_AFTER_BUILD FALSE)   # build-windows.bat installs it instead
-endif()
-
 # NOTE: the Win32 version resource can go stale on an INCREMENTAL build after a
 # version bump - the resource lib does not always relink. LS_VERSION_STRING below
 # is a compile definition, so changing it always recompiles PluginEditor.cpp and
@@ -174,7 +203,7 @@ juce_add_plugin(LyricScribe
     IS_SYNTH                 FALSE
     NEEDS_MIDI_INPUT         FALSE
     NEEDS_MIDI_OUTPUT        FALSE
-    COPY_PLUGIN_AFTER_BUILD  ${LS_COPY_AFTER_BUILD})
+    COPY_PLUGIN_AFTER_BUILD  FALSE)
 
 target_sources(LyricScribe PRIVATE
     Source/PluginProcessor.cpp
@@ -202,7 +231,11 @@ target_compile_definitions(LyricScribe PUBLIC
     LS_VERSION_STRING="${PROJECT_VERSION}")
 
 # Each backend updates itself with its own kind of download.
-set(LS_BRAND PRODUCT "${BRAND} LyricScribe" REPO ${BRAND_SLUG}-LyricScribe KEY lyricscribe-${LS_BACKEND}-win64)
+set(LS_KEY lyricscribe-${LS_BACKEND}-win64)
+if (APPLE)
+    set(LS_KEY lyricscribe-mac)
+endif()
+set(LS_BRAND PRODUCT "${BRAND} LyricScribe" REPO ${BRAND_SLUG}-LyricScribe KEY ${LS_KEY})
 brandkit_add(LyricScribe ${LS_BRAND})
 
 target_link_libraries(LyricScribe

@@ -530,6 +530,9 @@ void LyricScribeAudioProcessorEditor::exportAs (int formatIndex)
 juce::File LyricScribeAudioProcessorEditor::defaultModelDirectory()
 {
     auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                  #if JUCE_MAC
+                   .getChildFile ("Application Support")    // JUCE stops at ~/Library
+                  #endif
                    .getChildFile ("LyricScribe")
                    .getChildFile ("models");
 

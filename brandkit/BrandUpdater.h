@@ -7,7 +7,7 @@
 namespace brandkit
 {
 /** Checks github.com/Yeldor/<repo> for a newer release, downloads it, checks its
-    SHA-256 and swaps the installed .vst3 for it. The DAW keeps running the old
+    SHA-256 and swaps the installed plugin for it. The DAW keeps running the old
     version until it is restarted.
 
     Nothing happens, and nothing is contacted, until update() is called. */

@@ -8,21 +8,35 @@ not a processor, so you can leave it on a vocal channel permanently.
 
 Exports plain text, `.srt` subtitles, or `.lrc` timed lyrics.
 
-**[Download the latest version](https://github.com/Yeldor/Yellow-Belly-LyricScribe/releases/latest)** (Windows 64-bit, VST3). There are two:
+**[Download the latest version](https://github.com/Yeldor/Yellow-Belly-LyricScribe/releases/latest)** (Windows 64-bit: VST3. macOS 13.3 or newer, Apple silicon and Intel: VST3 and Audio Unit). There are three:
 
 | Download | Speed | Needs |
 |---|---|---|
-| `Yellow-Belly-lyricscribe-cpu` | about 2x realtime | nothing: get this one if you're unsure |
-| `Yellow-Belly-lyricscribe-cuda` | about 50x realtime | a GTX 16 / RTX 20 or newer NVIDIA card **and** the CUDA Toolkit installed |
+| `Yellow-Belly-lyricscribe-cpu` (Windows) | about 2x realtime | nothing: get this one if you're unsure |
+| `Yellow-Belly-lyricscribe-cuda` (Windows) | about 50x realtime | a GTX 16 / RTX 20 or newer NVIDIA card **and** the CUDA Toolkit installed |
+| `Yellow-Belly-lyricscribe` (Mac) | about 30x realtime on an M1 Ultra's GPU; Intel Macs use the processor and are much slower | nothing |
 
 ![Screenshot](docs/screenshot.png)
 
 ## Install
 
+### Windows
+
 1. Close your DAW.
 2. Copy the `Yellow Belly LyricScribe.vst3` folder from the zip into `C:\Program Files\Common Files\VST3`.
 3. Get a whisper model (see below).
 4. Open your DAW and rescan plugins. In FL Studio: *Options > Manage plugins > Find more plugins*.
+
+### Mac
+
+1. Close your DAW and unzip the `-mac` download.
+2. Open Terminal, type `bash` and a space, drag `install.sh` from the unzipped folder onto the window, and press Return.
+3. Get a whisper model (see below).
+4. Open your DAW and rescan plugins.
+
+It installs the VST3 and the Audio Unit into `~/Library/Audio/Plug-Ins`. The Terminal step is needed because Apple charges developers a
+yearly fee to vouch for their downloads. This free plugin isn't registered, so macOS blocks it until its "downloaded from the
+internet" mark is removed, which [`install.sh`](brandkit/mac-install.sh) does. The zip's read-me explains how to do it by hand.
 
 Every plugin in the family starts with **Yellow Belly**, so searching for that finds them all.
 
@@ -30,7 +44,7 @@ Every plugin in the family starts with **Yellow Belly**, so searching for that f
 
 Press the yellow **UPDATE** button at the bottom of the plugin, then restart your DAW. The button fetches the newest
 release from this page (the same kind, CPU or CUDA, that you have), checks its SHA-256 and swaps the plugin file. It contacts
-GitHub only when you press it.
+GitHub only when you press it. On a Mac it updates the VST3 and the Audio Unit together.
 
 ## The honest caveat
 
@@ -59,7 +73,8 @@ The plugin needs a whisper ggml model. Grab one from
 (the **Get models** button opens this) and drop the `.bin` into:
 
 ```
-%APPDATA%\LyricScribe\models
+Windows:  %APPDATA%\LyricScribe\models
+Mac:      ~/Library/Application Support/LyricScribe/models
 ```
 
 If exactly one model is in that folder, the plugin loads it automatically.
@@ -124,6 +139,11 @@ locally.
 
 JUCE is resolved in this order: a local `JUCE/` folder, then `../MathParameter/JUCE`,
 then a fetch of JUCE 8.0.14.
+
+macOS: install the Xcode command line tools, CMake and Ninja, then run `bash brandkit/mac-build.sh`. It builds the VST3 and Audio
+Unit for Apple silicon and Intel and puts the zip in `dist/mac`. The downloads are built by
+[GitHub's own Macs](.github/workflows/mac.yml), which also install them and run `auval` and `pluginval` on three kinds of Mac.
+The Mac backend is `metal`: the GPU on Apple silicon, the CPU (AVX2) on Intel. Each processor has to be configured on its own.
 
 ### Offline harness
 

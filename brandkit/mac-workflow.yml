@@ -1,0 +1,37 @@
+# Builds the macOS version, then installs it the way the read-me says on three kinds of Mac and
+# lets Apple's and Tracktion's plugin checkers loose on it.
+# Runs for the "next" branch, which release.py pushes before anything is published.
+name: macOS
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v ninja || brew install ninja
+      - run: bash brandkit/mac-build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/mac/*.zip
+          if-no-files-found: error
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac
+          path: dist/mac
+      - run: brew install --cask pluginval
+      - run: bash brandkit/mac-check.sh dist/mac
