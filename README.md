@@ -189,6 +189,14 @@ commands used to be independent atomic flags checked in a fixed order, so a clea
 requested *before* a load was applied *after* it and wiped the fresh transcript.
 Commands now go through an ordered queue.
 
+`Tools/GpuFailTest.cpp` (Vulkan backend only) makes the graphics card fail on purpose: too little memory, or a card that disappears
+before or during the work. It checks that the processor finishes the job with the right words and that the program survives.
+
+```bash
+cmake --build build --config Release --target GpuFailTest
+build/GpuFailTest_artefacts/Release/GpuFailTest.exe <model.bin> Tools/testdata/alpha.wav alpha <load|small|submit|fence>
+```
+
 ### How it chooses what to run on
 
 `TranscriptionEngine::load()` lists the graphics devices ggml found and takes a graphics card over graphics built into the
@@ -198,7 +206,8 @@ The plugin has to work on computers where Vulkan doesn't:
 
 - **No graphics driver.** `vulkan-1.dll` is delay-loaded, so the plugin starts without it. `prepareGraphics()` checks for it before
   ggml looks for devices, because a call into a missing DLL would take the DAW down.
-- **The card can't hold the model, or fails while loading.** The model is loaded on the processor instead.
+- **The card can't hold the model, or fails while loading.** The model is loaded on the processor instead. whisper.cpp itself ends the
+  program in this case, so [`cmake/patch-whisper.cmake`](cmake/patch-whisper.cmake) fixes the two places when it is downloaded.
 - **The card fails during a transcription** (unplugged, driver reset). The same audio is transcribed again on the processor, and the
   card is left alone until the DAW restarts.
 

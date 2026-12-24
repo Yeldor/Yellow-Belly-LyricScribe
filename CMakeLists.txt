@@ -151,7 +151,8 @@ include(FetchContent)
 FetchContent_Declare(whisper_cpp
     GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp.git
     GIT_TAG        b4938
-    GIT_SHALLOW    TRUE)
+    GIT_SHALLOW    TRUE
+    PATCH_COMMAND  ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patch-whisper.cmake)
 FetchContent_MakeAvailable(whisper_cpp)
 
 # ---------------------------------------------------------------------------
@@ -300,4 +301,38 @@ if (LS_BUILD_TOOLS)
         PUBLIC
             ls_graphics
             juce::juce_recommended_config_flags)
+
+    # Fails the graphics card on purpose and checks that the processor takes over.
+    if (LS_BACKEND STREQUAL "vulkan")
+        find_package(Vulkan REQUIRED)
+        juce_add_console_app(GpuFailTest PRODUCT_NAME "GpuFailTest")
+
+        target_sources(GpuFailTest PRIVATE
+            Tools/GpuFailTest.cpp
+            Source/PluginProcessor.cpp
+            Source/PluginEditor.cpp
+            Source/TranscriptionEngine.cpp)
+
+        target_include_directories(GpuFailTest PRIVATE Source)
+        brandkit_add(GpuFailTest ${LS_BRAND})
+
+        target_compile_definitions(GpuFailTest PUBLIC
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+            JUCE_STANDALONE_APPLICATION=1
+            JucePlugin_Name="LyricScribe"
+            JucePlugin_IsSynth=0
+            JucePlugin_IsMidiEffect=0
+            JucePlugin_ProducesMidiOutput=0
+            JucePlugin_WantsMidiInput=0)
+
+        target_link_libraries(GpuFailTest
+            PRIVATE
+                juce::juce_audio_utils
+                whisper
+                Vulkan::Vulkan
+            PUBLIC
+                ls_graphics
+                juce::juce_recommended_config_flags)
+    endif()
 endif()

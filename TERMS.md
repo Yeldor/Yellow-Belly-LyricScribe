@@ -67,9 +67,9 @@ press it. An update can change how a plugin sounds or behaves, so finish importa
 ## 8. Names and logos
 
 VST® is a registered trademark of Steinberg Media Technologies GmbH. Apple, Mac, macOS and Audio Units are trademarks of
-Apple Inc. Windows is a trademark of Microsoft. FL Studio, Ableton Live, Logic Pro, Pro Tools, NVIDIA, CUDA, GitHub,
-Hugging Face and OpenAI are trademarks of their owners. They are named only to say what the plugins work with. None of
-those companies made, sponsors or endorses the plugins.
+Apple Inc. Windows is a trademark of Microsoft. FL Studio, Ableton Live, Logic Pro, Pro Tools, NVIDIA, AMD, Intel,
+Vulkan, GitHub, Hugging Face and OpenAI are trademarks of their owners. They are named only to say what the plugins work
+with. None of those companies made, sponsors or endorses the plugins.
 
 The AGPL covers the code. It gives no right to use the name "Yellow Belly" or the farmer as your own brand. If you share a
 changed version, say clearly that it is changed and don't present it as the original.
