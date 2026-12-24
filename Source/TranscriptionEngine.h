@@ -43,16 +43,9 @@ public:
 
     bool isLoaded() const noexcept        { return ctx != nullptr; }
     juce::File getModelFile() const       { return loadedModel; }
+
+    /** What the model runs on: the graphics card's name, or "CPU". */
     juce::String getGpuName() const       { return gpuName; }
-
-    /** Name of the GPU device ggml registered, or empty if there is none. */
-    static juce::String findGpuDevice();
-
-    /** CUDA builds import cuBLAS dynamically and delay-load it, so the plugin
-        starts even when the DLL is missing. This resolves it - searching PATH,
-        then CUDA_PATH, then the installed toolkits - and explains the failure
-        if it cannot. Returns true (and does nothing) on CPU builds. */
-    static bool ensureComputeRuntime (juce::String& errorOut);
 
     /** Transcribes 16 kHz mono float PCM. onProgress gets 0-100, shouldAbort is
         polled by whisper and stops the run when it returns true. */
@@ -67,9 +60,15 @@ public:
     static constexpr int sampleRate = 16000;
 
 private:
+    struct Gpu { int index = -1; juce::String name; };
+
+    static Gpu findGpu();                                   // the fastest one, or index -1
+    bool open (const juce::File& modelFile, int gpuIndex);  // -1 = processor
+
     whisper_context* ctx = nullptr;
     juce::File       loadedModel;
     juce::String     gpuName;
+    bool             usingGpu = false;
 
     // whisper keeps the raw pointers, so these have to outlive the call
     std::string languageHolder, promptHolder;

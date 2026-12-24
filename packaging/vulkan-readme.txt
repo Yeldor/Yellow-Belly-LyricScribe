@@ -1,5 +1,5 @@
-Yellow Belly LyricScribe @VERSION@  (Windows VST3 - CPU build)
-=================================================
+Yellow Belly LyricScribe @VERSION@  (Windows VST3)
+=====================================
 
 Transcribes sung or spoken vocals to plain text, entirely offline. Nothing is
 uploaded anywhere. Exports .txt, .srt subtitles, or .lrc timed lyrics.
@@ -56,16 +56,17 @@ Two settings matter for singing:
 
 SPEED
 -----
-This CPU build runs at roughly 2x realtime - a 3 minute vocal takes about
-90 seconds. There is also a CUDA build that is around 20x faster, but it
-requires an NVIDIA graphics card and the NVIDIA CUDA Toolkit installed. If that
-describes you, grab that download instead.
+It uses your graphics card by itself: NVIDIA, AMD or Intel, with nothing extra to
+install. The line at the bottom of the plugin names what it is running on.
+
+Without a usable graphics card it says "CPU" there and uses the processor. That
+gives the same text at roughly 2x realtime: a 3 minute vocal takes about 90 seconds.
 
 
 REQUIREMENTS
 ------------
 64-bit Windows, a CPU with AVX2 (anything from about 2014 onward), and a VST3
-host. No other dependencies.
+host. For the graphics card, a driver from about 2020 or newer (Vulkan 1.2).
 
 
 LICENCES

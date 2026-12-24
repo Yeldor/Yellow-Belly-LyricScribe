@@ -1,10 +1,9 @@
 @echo off
 REM ============================================================
-REM  LyricScribe - Windows build script (CUDA only)
+REM  LyricScribe - Windows build script
 REM  Needs: Visual Studio 2022 with "Desktop development with C++",
-REM  Git, and the NVIDIA CUDA Toolkit. CMake is used from VS if it is
-REM  not on your PATH. First build compiles whisper.cpp + CUDA kernels
-REM  and takes a while.
+REM  Git, and the Vulkan SDK. CMake is used from VS if it is not on
+REM  your PATH. The first build compiles whisper.cpp and takes a while.
 REM ============================================================
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
@@ -36,17 +35,11 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM --- CUDA is mandatory for this plugin ---
-if not defined CUDA_PATH (
-    if not exist "%ProgramFiles%\NVIDIA GPU Computing Toolkit\CUDA" (
-        echo [ERROR] LyricScribe is a CUDA-only build and no CUDA Toolkit was found.
-        echo   Install it with:  winget install --id Nvidia.CUDA --exact
-        pause
-        exit /b 1
-    )
-    echo [WARN] CUDA_PATH is not set in this shell. If configure fails with
-    echo        "The CUDA Toolkit directory is empty", close this window and
-    echo        run the script again from a fresh one.
+if not defined VULKAN_SDK if not exist "C:\VulkanSDK" (
+    echo [ERROR] The Vulkan SDK was not found.
+    echo   Install it with:  winget install --id KhronosGroup.VulkanSDK --exact
+    pause
+    exit /b 1
 )
 
 echo Configuring (Visual Studio 2022, x64)...
@@ -85,11 +78,6 @@ if errorlevel 1 (
     echo Installed to:  %DEST%\Yellow Belly LyricScribe.vst3
 )
 
-echo.
-echo NOTE: this build needs cuBLAS at runtime. It lives on the machine PATH
-echo   (...\CUDA\vXX.X\bin\x64), but a host started BEFORE the CUDA install
-echo   will not see it - the plugin then fails to load with no error at all.
-echo   Fully quit and reopen FL Studio if the plugin does not appear.
 echo.
 echo Now drop a whisper ggml model (.bin) into:
 echo   %APPDATA%\LyricScribe\models

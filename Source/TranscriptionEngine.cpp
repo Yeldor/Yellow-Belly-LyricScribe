@@ -3,25 +3,18 @@
 #include <whisper.h>
 #include <ggml-backend.h>
 
-#ifndef LS_REQUIRE_CUDA
- #define LS_REQUIRE_CUDA 0
+#ifndef LS_VULKAN
+ #define LS_VULKAN 0
 #endif
 
-// The GPU is used by the CUDA build, and by the Mac build on Apple silicon.
-#if LS_REQUIRE_CUDA || (JUCE_MAC && JUCE_ARM)
- #define LS_USE_GPU 1
-#else
- #define LS_USE_GPU 0
-#endif
-
-#if LS_REQUIRE_CUDA && JUCE_WINDOWS
+#if LS_VULKAN && JUCE_WINDOWS
  #include <windows.h>
- #ifndef LS_CUBLAS_DLL
-  #define LS_CUBLAS_DLL "cublas64_13.dll"
- #endif
+ #include <cstdlib>
 #endif
 
 #include <algorithm>
+#include <atomic>
+#include <mutex>
 #include <thread>
 
 namespace
@@ -31,6 +24,30 @@ namespace
         std::function<void (int)> onProgress;
         std::function<bool()>     shouldAbort;
     };
+
+    // Set once a graphics card has failed: later loads go straight to the processor.
+    std::atomic<bool> gpuFailed { false };
+
+    /*  vulkan-1.dll comes with the graphics driver, so a computer without one may not
+        have it. It is delay-loaded, which lets the plugin start anyway, but a call into
+        a missing DLL would take the DAW down. So check first, and tell ggml to leave
+        Vulkan alone if it isn't usable. This has to happen before ggml is first asked
+        for its devices, because it looks for them only once. */
+    void prepareGraphics()
+    {
+       #if LS_VULKAN && JUCE_WINDOWS
+        static std::once_flag once;
+
+        std::call_once (once, []
+        {
+            const auto vulkan = ::LoadLibraryExW (L"vulkan-1.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+
+            // Vulkan 1.0 drivers (before 2018) lack this function, and ggml calls it unchecked.
+            if (vulkan == nullptr || ::GetProcAddress (vulkan, "vkEnumerateInstanceVersion") == nullptr)
+                ::_putenv_s ("GGML_DISABLE_VULKAN", "1");
+        });
+       #endif
+    }
 }
 
 TranscriptionEngine::~TranscriptionEngine()
@@ -38,83 +55,40 @@ TranscriptionEngine::~TranscriptionEngine()
     unload();
 }
 
-bool TranscriptionEngine::ensureComputeRuntime (juce::String& errorOut)
+TranscriptionEngine::Gpu TranscriptionEngine::findGpu()
 {
-#if LS_REQUIRE_CUDA && JUCE_WINDOWS
-    const juce::String dllName { LS_CUBLAS_DLL };
+    prepareGraphics();
 
-    // Already resolved, or findable on the search path?
-    if (::GetModuleHandleA (dllName.toRawUTF8()) != nullptr
-        || ::LoadLibraryA (dllName.toRawUTF8()) != nullptr)
-        return true;
+    Gpu best;
+    bool bestIsCard = false;
+    size_t bestMemory = 0;
+    int index = 0;      // whisper counts the graphics devices only
 
-    // Not on PATH. This is the common case when the host process was started
-    // BEFORE the CUDA Toolkit was installed, so it never inherited the updated
-    // PATH. Look for the toolkit directly and load by full path -
-    // LOAD_WITH_ALTERED_SEARCH_PATH also lets cuBLAS find cublasLt beside it.
-    juce::Array<juce::File> searchDirs;
-
-    if (auto cudaPath = juce::SystemStats::getEnvironmentVariable ("CUDA_PATH", {});
-        cudaPath.isNotEmpty())
+    for (size_t i = 0; i < ggml_backend_dev_count(); ++i)
     {
-        const juce::File root (cudaPath);
-        searchDirs.add (root.getChildFile ("bin").getChildFile ("x64"));   // CUDA 13+
-        searchDirs.add (root.getChildFile ("bin"));                        // CUDA 12 and older
-    }
+        auto* dev = ggml_backend_dev_get (i);
+        const auto type = ggml_backend_dev_type (dev);
 
-    const juce::File toolkits ("C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA");
-
-    if (toolkits.isDirectory())
-    {
-        auto versions = toolkits.findChildFiles (juce::File::findDirectories, false, "v*");
-        std::sort (versions.begin(), versions.end(),
-                   [] (const juce::File& a, const juce::File& b)
-                   { return a.getFileName().compareNatural (b.getFileName()) > 0; });
-
-        for (const auto& v : versions)
-        {
-            searchDirs.add (v.getChildFile ("bin").getChildFile ("x64"));
-            searchDirs.add (v.getChildFile ("bin"));
-        }
-    }
-
-    for (const auto& dir : searchDirs)
-    {
-        const auto candidate = dir.getChildFile (dllName);
-
-        if (! candidate.existsAsFile())
+        if (type != GGML_BACKEND_DEVICE_TYPE_GPU && type != GGML_BACKEND_DEVICE_TYPE_IGPU)
             continue;
 
-        if (::LoadLibraryExW (candidate.getFullPathName().toWideCharPointer(),
-                              nullptr, LOAD_WITH_ALTERED_SEARCH_PATH) != nullptr)
-            return true;
+        // A graphics card beats graphics built into the processor, then more memory wins.
+        const bool isCard = type == GGML_BACKEND_DEVICE_TYPE_GPU;
+        size_t unused = 0, memory = 0;
+        ggml_backend_dev_memory (dev, &unused, &memory);
+
+        if (best.index < 0 || (isCard && ! bestIsCard) || (isCard == bestIsCard && memory > bestMemory))
+        {
+            const auto* name = ggml_backend_dev_description (dev);
+            best = { index, juce::String::fromUTF8 (name != nullptr ? name : ggml_backend_dev_name (dev)) };
+            bestIsCard = isCard;
+            bestMemory = memory;
+        }
+
+        ++index;
     }
 
-    errorOut = dllName + " not found - this is the GPU build and it needs the "
-               "NVIDIA CUDA Toolkit. Install it, then RESTART your DAW (a host "
-               "started before the install will not see it). Or use the CPU "
-               "build of LyricScribe, which has no such requirement.";
-    return false;
-#else
-    juce::ignoreUnused (errorOut);
-    return true;
-#endif
-}
-
-juce::String TranscriptionEngine::findGpuDevice()
-{
-    if (auto* dev = ggml_backend_dev_by_type (GGML_BACKEND_DEVICE_TYPE_GPU))
-    {
-        if (const auto* desc = ggml_backend_dev_description (dev))
-            return juce::String::fromUTF8 (desc);
-
-        if (const auto* name = ggml_backend_dev_name (dev))
-            return juce::String::fromUTF8 (name);
-
-        return "CUDA device";
-    }
-
-    return {};
+    return best;
 }
 
 bool TranscriptionEngine::load (const juce::File& modelFile, juce::String& errorOut)
@@ -126,12 +100,6 @@ bool TranscriptionEngine::load (const juce::File& modelFile, juce::String& error
         errorOut = "Model file not found: " + modelFile.getFullPathName();
         return false;
     }
-
-    // Resolve the compute runtime before anything touches it. On a CUDA build
-    // cuBLAS is delay-loaded, so we get to report or recover instead of the
-    // plugin silently failing to load at all.
-    if (! ensureComputeRuntime (errorOut))
-        return false;
 
    #if JUCE_INTEL
     // The Intel code is compiled for AVX2, and running it without would take the DAW down.
@@ -145,40 +113,49 @@ bool TranscriptionEngine::load (const juce::File& modelFile, juce::String& error
     }
    #endif
 
-   #if LS_USE_GPU
-    gpuName = findGpuDevice();
-   #endif
-
-#if LS_REQUIRE_CUDA
-    // GPU build: whisper would fall back to the CPU backend and run ~20x slower
-    // without telling anyone, so refuse instead.
-    if (gpuName.isEmpty())
+    if (! gpuFailed.load())
     {
-        errorOut = "No CUDA device found. This is the GPU build of LyricScribe - "
-                   "check that an NVIDIA GPU and current drivers are present, or "
-                   "use the CPU build.";
-        return false;
+        try
+        {
+            if (const auto gpu = findGpu(); gpu.index >= 0 && open (modelFile, gpu.index))
+            {
+                gpuName = gpu.name;
+                return true;
+            }
+        }
+        catch (...)     // the driver gave up, or the card has too little memory
+        {
+            ctx = nullptr;
+        }
     }
-#else
-    if (gpuName.isEmpty())
+
+    // No usable graphics card, so use the processor. That is slower, and the status line says so.
+    if (open (modelFile, -1))
+    {
         gpuName = "CPU";
-#endif
+        return true;
+    }
+
+    errorOut = "whisper.cpp could not load " + modelFile.getFileName()
+             + " - is it a ggml .bin model?";
+    return false;
+}
+
+bool TranscriptionEngine::open (const juce::File& modelFile, int gpuIndex)
+{
+    prepareGraphics();
 
     auto cparams = whisper_context_default_params();
-    cparams.use_gpu = (LS_USE_GPU != 0);
+    cparams.use_gpu    = gpuIndex >= 0;
+    cparams.gpu_device = juce::jmax (0, gpuIndex);
 
     ctx = whisper_init_from_file_with_params (modelFile.getFullPathName().toRawUTF8(), cparams);
+    usingGpu = ctx != nullptr && gpuIndex >= 0;
 
-    if (ctx == nullptr)
-    {
-        errorOut = "whisper.cpp could not load " + modelFile.getFileName()
-                 + " - is it a ggml .bin model?";
-        gpuName = {};
-        return false;
-    }
+    if (ctx != nullptr)
+        loadedModel = modelFile;
 
-    loadedModel = modelFile;
-    return true;
+    return ctx != nullptr;
 }
 
 void TranscriptionEngine::unload()
@@ -191,6 +168,7 @@ void TranscriptionEngine::unload()
 
     loadedModel = juce::File();
     gpuName = {};
+    usingGpu = false;
 }
 
 bool TranscriptionEngine::run (const float* pcm16k,
@@ -265,7 +243,48 @@ bool TranscriptionEngine::run (const float* pcm16k,
         return false;
     };
 
-    if (whisper_full (ctx, params, pcm16k, numSamples) != 0)
+    bool threw = false;
+
+    const auto transcribe = [&]
+    {
+        try
+        {
+            return whisper_full (ctx, params, pcm16k, numSamples) == 0;
+        }
+        catch (...)     // Vulkan reports a card that was unplugged or reset this way
+        {
+            threw = true;
+            return false;
+        }
+    };
+
+    bool ok = transcribe();
+
+    if (! ok && usingGpu && ! (bridge.shouldAbort && bridge.shouldAbort()))
+    {
+        // The graphics card failed, not the user: do the job on the processor instead.
+        gpuFailed.store (true);
+        const auto model = loadedModel;
+
+        if (threw)
+            ctx = nullptr;      // freeing it would ask the failed driver again, and that can end the DAW
+        else
+            whisper_free (ctx);
+
+        if (open (model, -1))
+        {
+            gpuName = "CPU";
+            ok = transcribe();
+        }
+        else
+        {
+            unload();
+            errorOut = "The graphics card stopped working. Load the model again to use the processor.";
+            return false;
+        }
+    }
+
+    if (! ok)
     {
         errorOut = "Transcription failed or was cancelled.";
         return false;

@@ -8,15 +8,14 @@ not a processor, so you can leave it on a vocal channel permanently.
 
 Exports plain text, `.srt` subtitles, or `.lrc` timed lyrics.
 
-**[Download the latest version](https://github.com/Yeldor/Yellow-Belly-LyricScribe/releases/latest)** (Windows 64-bit: VST®3. macOS 13.3 or newer, Apple silicon and Intel: VST3 and Audio Unit). There are three:
+**[Download the latest version](https://github.com/Yeldor/Yellow-Belly-LyricScribe/releases/latest)** (Windows 64-bit: VST®3. macOS 13.3 or newer, Apple silicon and Intel: VST3 and Audio Unit). There is one for each system:
 
 <img src="docs/vst-compatible.png" alt="VST Compatible" width="110">
 
 | Download | Speed | Needs |
 |---|---|---|
-| `Yellow-Belly-lyricscribe-cpu` (Windows) | about 2x realtime | nothing: get this one if you're unsure |
-| `Yellow-Belly-lyricscribe-cuda` (Windows) | about 50x realtime | a GTX 16 / RTX 20 or newer NVIDIA card **and** the CUDA Toolkit installed |
-| `Yellow-Belly-lyricscribe` (Mac) | about 30x realtime on an M1 Ultra's GPU; Intel Macs use the processor and are much slower | nothing |
+| `Yellow-Belly-lyricscribe` for Windows (`-win64`) | depends on the graphics card; about 2x realtime on the processor | nothing: it uses your NVIDIA, AMD or Intel graphics card if there is one |
+| `Yellow-Belly-lyricscribe` for Mac (`-mac`) | about 30x realtime on an M1 Ultra's GPU; Intel Macs use the processor and are much slower | nothing |
 
 ![Screenshot](docs/screenshot.png)
 
@@ -45,8 +44,7 @@ Every plugin in the family starts with **Yellow Belly**, so searching for that f
 ## Update
 
 Press the yellow **UPDATE** button at the bottom of the plugin, then restart your DAW. The button fetches the newest
-release from this page (the same kind, CPU or CUDA, that you have), checks its SHA-256 and swaps the plugin file. It contacts
-GitHub only when you press it. On a Mac it updates the VST3 and the Audio Unit together.
+release from this page, checks its SHA-256 and swaps the plugin file. It contacts GitHub only when you press it. On a Mac it updates the VST3 and the Audio Unit together.
 
 ## The honest caveat
 
@@ -115,29 +113,21 @@ The transcript is saved inside your project file, so it survives reopening.
 
 ## Building
 
-There are two backends, chosen with `-DLS_BACKEND`:
+There are two Windows backends, chosen with `-DLS_BACKEND`:
 
-| | `cpu` | `cuda` (default) |
+| | `vulkan` (default, the download) | `cpu` |
 |---|---|---|
-| Speed | ~2.3x realtime | ~49x realtime |
-| Download | 3 MB | 108 MB |
-| Needs | nothing | NVIDIA GPU + CUDA Toolkit on the *user's* machine |
+| Runs on | any graphics card with Vulkan 1.2, otherwise the processor | the processor |
+| Needs to build | the [Vulkan SDK](https://vulkan.lunarg.com/) (`winget install --id KhronosGroup.VulkanSDK --exact`) | nothing extra |
 
 ```bash
-cmake -B build-cpu -G "Visual Studio 17 2022" -A x64 -DLS_BACKEND=cpu
-cmake --build build-cpu --config Release
-
-cmake -B build -G "Visual Studio 17 2022" -A x64 -DLS_BACKEND=cuda
+cmake -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
-Needs Visual Studio 2022 with the "Desktop development with C++" workload and
-Git; the CUDA backend additionally needs the NVIDIA CUDA Toolkit
-(`winget install --id Nvidia.CUDA --exact`) and takes considerably longer to
-build, because it compiles kernels once per GPU architecture.
+Needs Visual Studio 2022 with the "Desktop development with C++" workload and Git.
 
-`package.ps1` builds both and writes zips to `dist\`. `build-windows.bat` builds just the CUDA one and installs it
-locally.
+`package.ps1` builds the download and zips it into `dist\`. `build-windows.bat` builds it and installs it locally.
 
 JUCE is resolved in this order: a local `JUCE/` folder, then `../MathParameter/JUCE`,
 then a fetch of JUCE 8.0.14.
@@ -199,56 +189,24 @@ commands used to be independent atomic flags checked in a fixed order, so a clea
 requested *before* a load was applied *after* it and wiped the fresh transcript.
 Commands now go through an ordered queue.
 
-### Why two backends
+### How it chooses what to run on
 
-Measured on a Ryzen 9 7940HS + RTX 4050 Laptop, `large-v3-turbo`, 68.5 s of speech:
+`TranscriptionEngine::load()` lists the graphics devices ggml found and takes a graphics card over graphics built into the
+processor, then the one with the most memory. The status line names the device, so running on the slower processor can't hide.
 
-| Backend | Time | Speed |
-|---|---|---|
-| CPU (8 threads, AVX2) | 29.4 s | 2.3x realtime |
-| CUDA (sm_89) | 1.4 s | **49.2x realtime** |
+The plugin has to work on computers where Vulkan doesn't:
 
-Identical output - 24 segments either way. The 21x gap is worth having, but the
-CUDA build cannot be handed to a stranger: it needs an NVIDIA card AND a 3 GB
-toolkit install. So the CPU build is the public download and CUDA is opt-in.
+- **No graphics driver.** `vulkan-1.dll` is delay-loaded, so the plugin starts without it. `prepareGraphics()` checks for it before
+  ggml looks for devices, because a call into a missing DLL would take the DAW down.
+- **The card can't hold the model, or fails while loading.** The model is loaded on the processor instead.
+- **The card fails during a transcription** (unplugged, driver reset). The same audio is transcribed again on the processor, and the
+  card is left alone until the DAW restarts.
 
-The CUDA build refuses to run without a GPU rather than quietly falling back:
+`LS_PORTABLE_BUILD` (default ON) caps ggml at an AVX2 baseline, for every backend. ggml otherwise compiles for the highest
+instruction set the compiler accepts, which on a Zen 4 machine is AVX-512, and that crashes on most Intel consumer chips. Turn it
+off only for a private build.
 
-- **Configure time** - CMake globs the installed CUDA toolkits for `nvcc` and
-  hard-errors with install instructions if there is none. This works even before
-  `CUDA_PATH` reaches your shell. MSBuild's own CUDA targets still need that
-  variable though - if configure fails complaining the CUDA Toolkit directory is
-  empty, you are in a shell that predates the install. Open a new one.
-- **Run time** - `TranscriptionEngine::load()` asks ggml for a
-  `GGML_BACKEND_DEVICE_TYPE_GPU` device before touching the model, and refuses with
-  *"No CUDA device found"* if there isn't one. Once loaded, the status line names the
-  GPU it is actually running on, so a silent fallback can't hide.
-
-`LS_CUDA_ARCH` defaults to `75-real;80-real;86-real;89-real;120` - Turing through
-Blackwell, i.e. every card current CUDA still supports. Narrowing it to one
-architecture makes the plugin silently refuse to load on every other card.
-
-`LS_PORTABLE_BUILD` (default ON) caps ggml at an AVX2 baseline. It applies to
-BOTH backends: ggml otherwise compiles for the highest instruction set the
-compiler accepts, which on a Zen 4 machine is AVX-512, and the CUDA build still
-contains and uses a ggml CPU backend. Turn it off only for a private build.
-
-### The cuBLAS dependency — read this before wondering why the plugin vanished
-
-The build links `cudart` statically but **`cublas64_13.dll` dynamically**, and
-CUDA 13 puts its redistributables in `bin\x64\`, not `bin\`. If the host process
-cannot find that DLL, the plugin does not load — and it fails *silently*: no error
-dialog from the host, the plugin simply never appears in the scan. The standalone
-shows the same symptom, sitting at ~5 MB with no window instead of ~400 MB with one.
-
-The CUDA installer adds `...\CUDA\v13.3\bin\x64` to the machine `PATH`, so this
-resolves itself — but only for processes started *after* the install. **If FL Studio
-was already open when CUDA went in, fully quit and reopen it before rescanning.**
-
-The `.vst3` is therefore **not portable**. Anyone without the CUDA Toolkit gets a
-plugin that silently fails to load, and bundling the DLLs is not a real fix —
-`cublasLt64_13.dll` alone is 442 MB, and Windows does not search a plugin DLL's own
-directory for its dependencies by default. This is the accepted cost of the 21x.
+Up to version 0.8 there was a separate CUDA download. It needed a 3 GB toolkit on the user's computer and worked on NVIDIA cards only.
 
 ## Prior art
 
@@ -272,6 +230,6 @@ DAW actually loaded.
 - **Credits:** [licences of the code by other people](THIRD-PARTY-NOTICES.txt) that is built in.
 
 Speech recognition is by [whisper.cpp and ggml](https://github.com/ggml-org/whisper.cpp) (MIT), and the Whisper models are by OpenAI (MIT).
-The Windows GPU download also contains NVIDIA's CUDA runtime, which is not open source and has [its own terms](https://docs.nvidia.com/cuda/eula).
+The graphics card code uses the [Vulkan](https://www.vulkan.org) headers by the Khronos Group (Apache 2.0 and MIT).
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.

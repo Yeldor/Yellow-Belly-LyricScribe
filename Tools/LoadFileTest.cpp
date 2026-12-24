@@ -56,7 +56,7 @@ int main (int argc, char* argv[])
 
     if (! waitUntil ([&] { return processor.isModelLoaded(); }, 120000, "model load"))
     {
-        // The processor reports *why* it refused - a missing CUDA device, a bad
+        // The processor reports *why* it refused - no graphics driver, a bad
         // model file - so print that rather than a bare timeout.
         std::printf ("status : %s\n", processor.getStatus().toRawUTF8());
         return 1;

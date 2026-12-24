@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 # The oldest macOS it runs on: whisper.cpp's own minimum. Windows ignores this.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "13.3" CACHE STRING "Oldest macOS supported")
 
-project(LyricScribe VERSION 0.8.1 LANGUAGES C CXX)
+project(LyricScribe VERSION 0.9.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,11 +34,12 @@ endif()
 # ---------------------------------------------------------------------------
 #  Backend selection.
 #
-#    -DLS_BACKEND=cuda  (default) GPU build. ~49x realtime, but needs the CUDA
-#                       Toolkit installed on the USER's machine (cuBLAS is a
-#                       dynamic dependency) and an NVIDIA card.
-#    -DLS_BACKEND=cpu   Portable build. ~2.3x realtime, zero external
-#                       dependencies, runs anywhere. This is the one to hand out.
+#    -DLS_BACKEND=vulkan (default) The Windows download. Runs on any NVIDIA, AMD or
+#                       Intel graphics card through the driver that is already
+#                       there, and on the CPU if there is none. Building it needs
+#                       the Vulkan SDK; using it needs nothing.
+#    -DLS_BACKEND=cpu   The same without the graphics code, for building without
+#                       the Vulkan SDK.
 #    -DLS_BACKEND=metal The only choice on a Mac, and the default there. Runs on
 #                       the GPU of Apple silicon and on the CPU of Intel Macs.
 # ---------------------------------------------------------------------------
@@ -46,8 +47,8 @@ if (APPLE)
     set(LS_BACKEND "metal" CACHE STRING "Compute backend: metal")
     set(LS_BACKENDS metal)
 else()
-    set(LS_BACKEND "cuda" CACHE STRING "Compute backend: cuda or cpu")
-    set(LS_BACKENDS cuda cpu)
+    set(LS_BACKEND "vulkan" CACHE STRING "Compute backend: vulkan or cpu")
+    set(LS_BACKENDS vulkan cpu)
 endif()
 set_property(CACHE LS_BACKEND PROPERTY STRINGS ${LS_BACKENDS})
 
@@ -55,16 +56,10 @@ if (NOT LS_BACKEND IN_LIST LS_BACKENDS)
     message(FATAL_ERROR "LS_BACKEND must be one of '${LS_BACKENDS}', got '${LS_BACKEND}'")
 endif()
 
-# Turing, Ampere, Ada, Blackwell. CUDA 13 dropped Maxwell/Pascal/Volta, so this
-# is everything the toolkit still supports - narrowing it to one architecture
-# makes the plugin silently refuse to load on every other card.
-set(LS_CUDA_ARCH "75-real;80-real;86-real;89-real;120" CACHE STRING
-    "CMAKE_CUDA_ARCHITECTURES for the ggml CUDA backend")
-
 # ggml otherwise compiles for the highest instruction set the COMPILER accepts,
 # not the one the user's CPU has. On this Zen 4 machine that means AVX-512, which
-# hard-crashes on most Intel consumer chips. Applies to both backends: the CUDA
-# build still contains and uses a ggml CPU backend.
+# hard-crashes on most Intel consumer chips. Applies to every backend: the ones that
+# use the graphics card still contain and use ggml's CPU code.
 option(LS_PORTABLE_BUILD "Cap ggml at an AVX2 baseline so the binary runs anywhere" ON)
 
 # The free JUCE licence requires the splash screen. Only turn this off if you
@@ -85,64 +80,47 @@ if (LS_PORTABLE_BUILD)
     set(GGML_AVX512 OFF CACHE BOOL "" FORCE)
 endif()
 
-if (LS_BACKEND STREQUAL "cuda")
-    # A freshly installed toolkit is not on PATH until the shell is restarted,
-    # so find it ourselves rather than making the build depend on that.
-    if (WIN32 AND NOT DEFINED CUDAToolkit_ROOT)
-        file(GLOB LS_CUDA_CANDIDATES
-             "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v*")
-        list(SORT LS_CUDA_CANDIDATES)
-        list(REVERSE LS_CUDA_CANDIDATES)
+# Filled in below for Vulkan. Every target links it, so the backends share one target list.
+add_library(ls_graphics INTERFACE)
 
-        foreach (candidate IN LISTS LS_CUDA_CANDIDATES)
-            if (EXISTS "${candidate}/bin/nvcc.exe")
-                set(CUDAToolkit_ROOT "${candidate}" CACHE PATH "" FORCE)
-                set(CMAKE_CUDA_COMPILER "${candidate}/bin/nvcc.exe" CACHE FILEPATH "" FORCE)
-                message(STATUS "LyricScribe: using CUDA Toolkit at ${candidate}")
-                break()
-            endif()
-        endforeach()
+if (LS_BACKEND STREQUAL "vulkan")
+    # The SDK's installer sets VULKAN_SDK, but an unpacked copy or an older shell has none.
+    if (WIN32 AND NOT DEFINED ENV{VULKAN_SDK})
+        file(GLOB LS_VULKAN_SDKS "C:/VulkanSDK/*/Bin/glslc.exe")
+        if (LS_VULKAN_SDKS)
+            list(SORT LS_VULKAN_SDKS COMPARE NATURAL ORDER DESCENDING)
+            list(GET LS_VULKAN_SDKS 0 LS_GLSLC)
+            cmake_path(GET LS_GLSLC PARENT_PATH LS_VULKAN_BIN)
+            cmake_path(GET LS_VULKAN_BIN PARENT_PATH LS_VULKAN_ROOT)
+            set(ENV{VULKAN_SDK} "${LS_VULKAN_ROOT}")
+        endif()
     endif()
 
-    if (NOT CMAKE_CUDA_COMPILER AND NOT DEFINED ENV{CUDA_PATH})
+    if (NOT DEFINED ENV{VULKAN_SDK})
         message(FATAL_ERROR
-            "LS_BACKEND=cuda but no CUDA Toolkit was found.\n"
-            "Install it with:  winget install --id Nvidia.CUDA --exact\n"
-            "then open a NEW shell so CUDA_PATH is set, and configure again.\n"
-            "Or build the portable version with -DLS_BACKEND=cpu.")
+            "LS_BACKEND=vulkan needs the Vulkan SDK.\n"
+            "Install it with:  winget install --id KhronosGroup.VulkanSDK --exact\n"
+            "then configure again from a new shell, or build with -DLS_BACKEND=cpu.")
     endif()
 
-    set(GGML_CUDA ON CACHE BOOL "" FORCE)
-    set(CMAKE_CUDA_ARCHITECTURES ${LS_CUDA_ARCH} CACHE STRING "" FORCE)
-    message(STATUS "LyricScribe: CUDA backend, architectures ${LS_CUDA_ARCH}")
+    message(STATUS "LyricScribe: Vulkan backend, SDK at $ENV{VULKAN_SDK}")
+    set(GGML_VULKAN ON CACHE BOOL "" FORCE)
 
-    # cuBLAS is a DYNAMIC dependency. As a normal import the Windows loader
-    # resolves it before any of our code runs, so a missing DLL means the plugin
-    # never loads and cannot report why. Delay-loading it moves resolution to
-    # first use, which lets the plugin start, detect the problem, and either
-    # recover (load it by full path) or say something useful.
-    find_package(CUDAToolkit QUIET)
-
-    if (CUDAToolkit_VERSION_MAJOR)
-        set(LS_CUBLAS_DLL "cublas64_${CUDAToolkit_VERSION_MAJOR}.dll")
-    else()
-        set(LS_CUBLAS_DLL "cublas64_13.dll")
-    endif()
-
-    message(STATUS "LyricScribe: delay-loading ${LS_CUBLAS_DLL}")
-
-    add_library(ls_cuda_delayload INTERFACE)
-
+    # vulkan-1.dll belongs to the graphics driver. As a normal import, a computer without
+    # one couldn't load the plugin at all. Delay-loading it lets the plugin start and use
+    # the CPU there (see prepareGraphics in TranscriptionEngine.cpp).
     if (MSVC)
-        target_link_options(ls_cuda_delayload INTERFACE
-            "/DELAYLOAD:${LS_CUBLAS_DLL}")
-        target_link_libraries(ls_cuda_delayload INTERFACE delayimp)
+        target_link_options(ls_graphics INTERFACE "/DELAYLOAD:vulkan-1.dll")
+        target_link_libraries(ls_graphics INTERFACE delayimp)
+
+        # whisper's C functions pass on the C++ exceptions Vulkan throws when a card fails.
+        # With the default /EHsc the compiler assumes they can't, and may drop our catch.
+        set_source_files_properties(Source/TranscriptionEngine.cpp PROPERTIES COMPILE_OPTIONS "/EHs;/EHc-")
     endif()
 
-    target_compile_definitions(ls_cuda_delayload INTERFACE
-        LS_CUBLAS_DLL="${LS_CUBLAS_DLL}")
+    target_compile_definitions(ls_graphics INTERFACE LS_VULKAN=1)
 else()
-    set(GGML_CUDA OFF CACHE BOOL "" FORCE)
+    set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
 
     if (APPLE)
         # ggml picks its CPU code for one processor at configure time, so a build
@@ -167,10 +145,6 @@ else()
     else()
         message(STATUS "LyricScribe: portable CPU backend")
     endif()
-
-    # Nothing to delay-load on the CPU build, but the targets still link this
-    # so the two backends share one target list.
-    add_library(ls_cuda_delayload INTERFACE)
 endif()
 
 include(FetchContent)
@@ -210,12 +184,6 @@ target_sources(LyricScribe PRIVATE
     Source/PluginEditor.cpp
     Source/TranscriptionEngine.cpp)
 
-if (LS_BACKEND STREQUAL "cuda")
-    set(LS_REQUIRE_CUDA_VALUE 1)
-else()
-    set(LS_REQUIRE_CUDA_VALUE 0)
-endif()
-
 if (LS_JUCE_SPLASH)
     set(LS_SPLASH_VALUE 1)
 else()
@@ -227,11 +195,9 @@ target_compile_definitions(LyricScribe PUBLIC
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=${LS_SPLASH_VALUE}
-    LS_REQUIRE_CUDA=${LS_REQUIRE_CUDA_VALUE}
     LS_VERSION_STRING="${PROJECT_VERSION}")
 
-# Each backend updates itself with its own kind of download.
-set(LS_KEY lyricscribe-${LS_BACKEND}-win64)
+set(LS_KEY lyricscribe-win64)
 if (APPLE)
     set(LS_KEY lyricscribe-mac)
 endif()
@@ -243,7 +209,7 @@ target_link_libraries(LyricScribe
         juce::juce_audio_utils
         whisper
     PUBLIC
-        ls_cuda_delayload
+        ls_graphics
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
 
@@ -265,15 +231,14 @@ if (LS_BUILD_TOOLS)
     target_compile_definitions(TranscribeFile PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
-        JUCE_STANDALONE_APPLICATION=1
-        LS_REQUIRE_CUDA=${LS_REQUIRE_CUDA_VALUE})
+        JUCE_STANDALONE_APPLICATION=1)
 
     target_link_libraries(TranscribeFile
         PRIVATE
             juce::juce_audio_formats
             whisper
         PUBLIC
-            ls_cuda_delayload
+            ls_graphics
             juce::juce_recommended_config_flags)
 
     # Drives the real processor through the drop-a-file path.
@@ -296,15 +261,14 @@ if (LS_BUILD_TOOLS)
         JucePlugin_IsSynth=0
         JucePlugin_IsMidiEffect=0
         JucePlugin_ProducesMidiOutput=0
-        JucePlugin_WantsMidiInput=0
-        LS_REQUIRE_CUDA=${LS_REQUIRE_CUDA_VALUE})
+        JucePlugin_WantsMidiInput=0)
 
     target_link_libraries(LoadFileTest
         PRIVATE
             juce::juce_audio_utils
             whisper
         PUBLIC
-            ls_cuda_delayload
+            ls_graphics
             juce::juce_recommended_config_flags)
 
     # Concurrency regression test: repeated file drops against a live audio thread.
@@ -327,14 +291,13 @@ if (LS_BUILD_TOOLS)
         JucePlugin_IsSynth=0
         JucePlugin_IsMidiEffect=0
         JucePlugin_ProducesMidiOutput=0
-        JucePlugin_WantsMidiInput=0
-        LS_REQUIRE_CUDA=${LS_REQUIRE_CUDA_VALUE})
+        JucePlugin_WantsMidiInput=0)
 
     target_link_libraries(StressTest
         PRIVATE
             juce::juce_audio_utils
             whisper
         PUBLIC
-            ls_cuda_delayload
+            ls_graphics
             juce::juce_recommended_config_flags)
 endif()

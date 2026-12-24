@@ -457,7 +457,7 @@ void LyricScribeAudioProcessor::doTranscribe (int fromSample, int numSamples, bo
         {
             setStatus (result.empty()
                            ? "No speech detected - try raising Sensitivity."
-                           : "Done - " + juce::String ((int) result.size()) + " lines.");
+                           : "Done - " + juce::String ((int) result.size()) + " lines, on " + engine.getGpuName() + ".");
         }
     }
     else if (! cancelFlag.load())
