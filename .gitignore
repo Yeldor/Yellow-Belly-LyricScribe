@@ -1,0 +1,10 @@
+build/
+build-*/
+dist/
+releases/
+snapshots/
+JUCE/
+*.user
+.vs/
+__pycache__/
+.DS_Store

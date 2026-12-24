@@ -1,0 +1,74 @@
+Yellum LyricScribe @VERSION@  (Windows VST3 - CPU build)
+=================================================
+
+Transcribes sung or spoken vocals to plain text, entirely offline. Nothing is
+uploaded anywhere. Exports .txt, .srt subtitles, or .lrc timed lyrics.
+
+
+INSTALL
+-------
+1. Copy the "Yellum LyricScribe.vst3" folder (the whole folder, not just the file
+   inside it) into:
+
+       C:\Program Files\Common Files\VST3\
+
+2. Download a Whisper model - the plugin needs one and it is not included,
+   because the good ones are over a gigabyte:
+
+       https://huggingface.co/ggerganov/whisper.cpp/tree/main
+
+   Start with  ggml-small.en.bin  (~500 MB). If your machine is quick, or you
+   need a language other than English, use  ggml-large-v3-turbo.bin (~1.6 GB).
+
+3. Put the .bin file in:
+
+       %APPDATA%\LyricScribe\models
+
+   If that is the only .bin in the folder, the plugin loads it automatically.
+   Otherwise click "Model..." in the plugin and pick it.
+
+4. Rescan plugins in your DAW.
+
+
+USING IT
+--------
+Easiest: drag an audio file (.wav .mp3 .flac .aiff .ogg .wma) onto the plugin
+window. It transcribes immediately - no need to play anything.
+
+Or put it on a vocal channel, press Listen, play the part, press Stop, then
+press Transcribe.
+
+Edit any mistakes directly in the text box, then Copy or Export.
+
+
+IMPORTANT - IT NEEDS AN ISOLATED VOCAL
+--------------------------------------
+Whisper is a SPEECH model. On a dry vocal stem it is good. On a full mix with
+drums and instruments it produces nonsense. If you only have a full mix, split
+the vocal out first with a stem separator.
+
+Two settings matter for singing:
+  Sensitivity  - push it higher than you would for speech. Sung vocals score
+                 lower on the "is this speech?" test and get dropped otherwise.
+  Hint words   - type the song title, artist, and any names or unusual words.
+                 This fixes mangled proper nouns better than anything else.
+
+
+SPEED
+-----
+This CPU build runs at roughly 2x realtime - a 3 minute vocal takes about
+90 seconds. There is also a CUDA build that is around 20x faster, but it
+requires an NVIDIA graphics card and the NVIDIA CUDA Toolkit installed. If that
+describes you, grab that download instead.
+
+
+REQUIREMENTS
+------------
+64-bit Windows, a CPU with AVX2 (anything from about 2014 onward), and a VST3
+host. No other dependencies.
+
+
+LICENCES
+--------
+Speech recognition by whisper.cpp and ggml (MIT). Whisper models by OpenAI
+(MIT). Built with JUCE.
