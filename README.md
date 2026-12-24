@@ -14,7 +14,7 @@ Exports plain text, `.srt` subtitles, or `.lrc` timed lyrics.
 
 | Download | Speed | Needs |
 |---|---|---|
-| `Yellow-Belly-lyricscribe` for Windows (`-win64`) | depends on the graphics card; about 2x realtime on the processor | nothing: it uses your NVIDIA, AMD or Intel graphics card if there is one |
+| `Yellow-Belly-lyricscribe` for Windows (`-win64`) | about 110x realtime on an RTX 5070 Ti, 60x on a laptop RTX 4050, 10x on AMD graphics built into the processor, 2-3x on the processor alone. The first run on a graphics card takes about 10 seconds longer | nothing: it uses your NVIDIA, AMD or Intel graphics card if there is one |
 | `Yellow-Belly-lyricscribe` for Mac (`-mac`) | about 30x realtime on an M1 Ultra's GPU; Intel Macs use the processor and are much slower | nothing |
 
 ![Screenshot](docs/screenshot.png)

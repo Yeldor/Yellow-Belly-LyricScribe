@@ -58,9 +58,10 @@ SPEED
 -----
 It uses your graphics card by itself: NVIDIA, AMD or Intel, with nothing extra to
 install. The line at the bottom of the plugin names what it is running on.
+The very first run takes about 10 seconds longer while the driver prepares the card.
 
 Without a usable graphics card it says "CPU" there and uses the processor. That
-gives the same text at roughly 2x realtime: a 3 minute vocal takes about 90 seconds.
+gives the same text at 2-3x realtime: a 3 minute vocal takes 60 to 90 seconds.
 
 
 REQUIREMENTS
