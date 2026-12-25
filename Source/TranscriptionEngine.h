@@ -37,8 +37,10 @@ public:
         int    threads            = 0;         // 0 = pick automatically
     };
 
-    /** Loads a ggml model (blocking). Returns false and fills errorOut on failure. */
-    bool load (const juce::File& modelFile, juce::String& errorOut);
+    /** Loads a ggml model (blocking). Returns false and fills errorOut on failure.
+        Copies of the plugin take turns; shouldAbort is polled while waiting for one. */
+    bool load (const juce::File& modelFile, juce::String& errorOut,
+               std::function<bool()> shouldAbort = {});
     void unload();
 
     bool isLoaded() const noexcept        { return ctx != nullptr; }

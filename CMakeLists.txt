@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 # The oldest macOS it runs on: whisper.cpp's own minimum. Windows ignores this.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "13.3" CACHE STRING "Oldest macOS supported")
 
-project(LyricScribe VERSION 0.9.0 LANGUAGES C CXX)
+project(LyricScribe VERSION 0.9.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -295,6 +295,36 @@ if (LS_BUILD_TOOLS)
         JucePlugin_WantsMidiInput=0)
 
     target_link_libraries(StressTest
+        PRIVATE
+            juce::juce_audio_utils
+            whisper
+        PUBLIC
+            ls_graphics
+            juce::juce_recommended_config_flags)
+
+    # Several copies in one song: they load, and later transcribe, at the same moment.
+    juce_add_console_app(TwoCopiesTest PRODUCT_NAME "TwoCopiesTest")
+
+    target_sources(TwoCopiesTest PRIVATE
+        Tools/TwoCopiesTest.cpp
+        Source/PluginProcessor.cpp
+        Source/PluginEditor.cpp
+        Source/TranscriptionEngine.cpp)
+
+    target_include_directories(TwoCopiesTest PRIVATE Source)
+    brandkit_add(TwoCopiesTest ${LS_BRAND})
+
+    target_compile_definitions(TwoCopiesTest PUBLIC
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_STANDALONE_APPLICATION=1
+        JucePlugin_Name="LyricScribe"
+        JucePlugin_IsSynth=0
+        JucePlugin_IsMidiEffect=0
+        JucePlugin_ProducesMidiOutput=0
+        JucePlugin_WantsMidiInput=0)
+
+    target_link_libraries(TwoCopiesTest
         PRIVATE
             juce::juce_audio_utils
             whisper

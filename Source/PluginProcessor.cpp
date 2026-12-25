@@ -29,7 +29,10 @@ LyricScribeAudioProcessor::~LyricScribeAudioProcessor()
     cancelFlag.store (true);
     signalThreadShouldExit();
     notify();
-    stopThread (10000);
+
+    // A model that is still loading can't be interrupted, and from a slow disk it takes a while.
+    // Killing the thread at that point would leave the graphics card locked for every other copy.
+    stopThread (60000);
 }
 
 //==============================================================================
@@ -180,7 +183,7 @@ void LyricScribeAudioProcessor::run()
 
                     juce::String error;
 
-                    if (engine.load (cmd.file, error))
+                    if (engine.load (cmd.file, error, [this] { return threadShouldExit(); }))
                     {
                         modelLoaded.store (true);
                         { const juce::ScopedLock sl (stateLock); currentModel = cmd.file; }

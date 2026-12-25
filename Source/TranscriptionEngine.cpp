@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <thread>
 
@@ -27,6 +28,11 @@ namespace
 
     // Set once a graphics card has failed: later loads go straight to the processor.
     std::atomic<bool> gpuFailed { false };
+
+    /*  ggml hands out a graphics card as soon as it starts preparing it, without a lock.
+        A song with two copies of the plugin loads both at once, so the second one could
+        use a card that was only half ready, and that took the DAW down. One at a time. */
+    std::timed_mutex loading;
 
     /*  vulkan-1.dll comes with the graphics driver, so a computer without one may not
         have it. It is delay-loaded, which lets the plugin start anyway, but a call into
@@ -91,7 +97,8 @@ TranscriptionEngine::Gpu TranscriptionEngine::findGpu()
     return best;
 }
 
-bool TranscriptionEngine::load (const juce::File& modelFile, juce::String& errorOut)
+bool TranscriptionEngine::load (const juce::File& modelFile, juce::String& errorOut,
+                                std::function<bool()> shouldAbort)
 {
     unload();
 
@@ -112,6 +119,17 @@ bool TranscriptionEngine::load (const juce::File& modelFile, juce::String& error
         return false;
     }
    #endif
+
+    std::unique_lock turn (loading, std::defer_lock);
+
+    while (! turn.try_lock_for (std::chrono::milliseconds (50)))
+    {
+        if (shouldAbort != nullptr && shouldAbort())
+        {
+            errorOut = "Cancelled.";
+            return false;
+        }
+    }
 
     if (! gpuFailed.load())
     {
